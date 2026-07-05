@@ -10,9 +10,11 @@ const ShopContextProvider = (props) => {
     const currency = '₹';
     const delivery_fee = 10;
     const navigate = useNavigate();
+    const backendUrl = import.meta.env.VITE_BACKEND_URL;
     const [search, setSearch] = useState('');
     const [showSearch, setShowSearch] = useState(false);
     const [cartItems, setCartItems] = useState({});
+    const [token, setToken] = useState('');
 
     const addToCart = async (itemId, size) => {
 
@@ -78,14 +80,22 @@ const ShopContextProvider = (props) => {
         return totalAmount;
     }
 
+    useEffect(() => {
+        if (!token && localStorage.getItem('token')) {
+            setToken(localStorage.getItem('token'))
+        }
+    }, [])
+
     const value = {
         currency, delivery_fee,
         products,
+        backendUrl,
         navigate,
         search, setSearch,
         showSearch, setShowSearch,
         addToCart, updateQuantity,
-        cartItems,
+        cartItems, setCartItems,
+        token, setToken,
         getCartCount, getCartAmount
 
     }

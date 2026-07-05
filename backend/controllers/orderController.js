@@ -35,7 +35,9 @@ const placeOrder = async (req,res) => {
         const newOrder = new orderModel(orderData)
         await newOrder.save()
 
-        await userModel.findByIdAndUpdate(userId,{cartData:{}})
+        if (userId) {
+            await userModel.findByIdAndUpdate(userId,{cartData:{}})
+        }
 
         res.json({success:true,message:"Order Placed"})
 
@@ -112,7 +114,9 @@ const verifyStripe = async (req,res) => {
     try {
         if (success === "true") {
             await orderModel.findByIdAndUpdate(orderId, {payment:true});
-            await userModel.findByIdAndUpdate(userId, {cartData: {}})
+            if (userId) {
+                await userModel.findByIdAndUpdate(userId, {cartData: {}})
+            }
             res.json({success: true});
         } else {
             await orderModel.findByIdAndDelete(orderId)
@@ -173,7 +177,9 @@ const verifyRazorpay = async (req,res) => {
         const orderInfo = await razorpayInstance.orders.fetch(razorpay_order_id)
         if (orderInfo.status === 'paid') {
             await orderModel.findByIdAndUpdate(orderInfo.receipt,{payment:true});
-            await userModel.findByIdAndUpdate(userId,{cartData:{}})
+            if (userId) {
+                await userModel.findByIdAndUpdate(userId,{cartData:{}})
+            }
             res.json({ success: true, message: "Payment Successful" })
         } else {
              res.json({ success: false, message: 'Payment Failed' });

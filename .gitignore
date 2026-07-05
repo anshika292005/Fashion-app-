@@ -1,2 +1,8 @@
 node_modules
 *.env
+.DS_Store
+dist/
+frontend/dist/
+admin/dist/
+mobile/.expo/
+mobile/node_modules/
