@@ -29,6 +29,11 @@ const PlaceOrder = () => {
     }
 
     const initPay = (order) => {
+        if (!window.Razorpay) {
+            toast.error('Razorpay checkout script is still loading. Please try again in a moment.')
+            return
+        }
+
         const options = {
             key: import.meta.env.VITE_RAZORPAY_KEY_ID,
             amount: order.amount,
@@ -45,10 +50,12 @@ const PlaceOrder = () => {
                     if (data.success) {
                         navigate('/orders')
                         clearCart()
+                    } else {
+                        toast.error(data.message || 'Razorpay payment verification failed')
                     }
                 } catch (error) {
                     console.log(error)
-                    toast.error(error)
+                    toast.error(error.response?.data?.message || error.message)
                 }
             }
         }
@@ -124,6 +131,11 @@ const PlaceOrder = () => {
                     break;
 
                 case 'razorpay':
+
+                    if (!import.meta.env.VITE_RAZORPAY_KEY_ID) {
+                        toast.error('Razorpay key is missing in frontend .env')
+                        return
+                    }
 
                     const responseRazorpay = await axios.post(backendUrl + '/api/order/razorpay', orderData, {headers:{token}})
                     if (responseRazorpay.data.success) {
