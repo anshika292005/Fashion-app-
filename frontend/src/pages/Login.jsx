@@ -6,7 +6,7 @@ import { toast } from 'react-toastify';
 const Login = () => {
 
   const [currentState, setCurrentState] = useState('Login');
-  const { token, setToken, navigate, backendUrl } = useContext(ShopContext)
+  const { token, setToken, navigate, backendUrl, canUseBackend } = useContext(ShopContext)
 
   const [name,setName] = useState('')
   const [password,setPasword] = useState('')
@@ -15,6 +15,34 @@ const Login = () => {
   const onSubmitHandler = async (event) => {
       event.preventDefault();
       try {
+        if (!canUseBackend) {
+          const users = JSON.parse(localStorage.getItem('users') || '[]');
+          const user = users.find((item) => item.email === email);
+
+          if (currentState === 'Sign Up') {
+            if (user) {
+              toast.error('User already exists');
+              return;
+            }
+            if (password.length < 8) {
+              toast.error('Password must be at least 8 characters');
+              return;
+            }
+
+            users.push({ name, email, password });
+            localStorage.setItem('users', JSON.stringify(users));
+          } else if (!user || user.password !== password) {
+            toast.error('Invalid credentials');
+            return;
+          }
+
+          const localToken = `local-${email}`;
+          setToken(localToken);
+          localStorage.setItem('token', localToken);
+          toast.success(currentState === 'Sign Up' ? 'Account created' : 'Logged in');
+          return;
+        }
+
         if (currentState === 'Sign Up') {
           
           const response = await axios.post(backendUrl + '/api/user/register',{name,email,password})
@@ -40,7 +68,7 @@ const Login = () => {
 
       } catch (error) {
         console.log(error)
-        toast.error(error.message)
+        toast.error(error.response?.data?.message || 'Login service is not reachable right now')
       }
   }
 

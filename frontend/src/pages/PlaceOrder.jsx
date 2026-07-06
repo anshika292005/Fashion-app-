@@ -9,7 +9,7 @@ import { toast } from 'react-toastify'
 const PlaceOrder = () => {
 
     const [method, setMethod] = useState('cod');
-    const { navigate, backendUrl, token, cartItems, setCartItems, getCartAmount, delivery_fee, products } = useContext(ShopContext);
+    const { navigate, backendUrl, token, cartItems, clearCart, getCartAmount, delivery_fee, products, canUseBackend, saveLocalOrder } = useContext(ShopContext);
     const [formData, setFormData] = useState({
         firstName: '',
         lastName: '',
@@ -44,7 +44,7 @@ const PlaceOrder = () => {
                     const { data } = await axios.post(backendUrl + '/api/order/verifyRazorpay',response,{headers:{token}})
                     if (data.success) {
                         navigate('/orders')
-                        setCartItems({})
+                        clearCart()
                     }
                 } catch (error) {
                     console.log(error)
@@ -80,6 +80,24 @@ const PlaceOrder = () => {
                 items: orderItems,
                 amount: getCartAmount() + delivery_fee
             }
+
+            if (orderItems.length === 0) {
+                toast.error('Your cart is empty')
+                return
+            }
+
+            if (!canUseBackend) {
+                if (method !== 'cod') {
+                    toast.error('Online payment needs a hosted backend. Please choose Cash on Delivery for this demo.')
+                    return
+                }
+
+                saveLocalOrder({ ...orderData, paymentMethod: 'COD', payment: false })
+                clearCart()
+                toast.success('Order placed for delivery')
+                navigate('/orders')
+                return
+            }
             
 
             switch (method) {
@@ -88,7 +106,7 @@ const PlaceOrder = () => {
                 case 'cod':
                     const response = await axios.post(backendUrl + '/api/order/place',orderData,{headers:{token}})
                     if (response.data.success) {
-                        setCartItems({})
+                        clearCart()
                         navigate('/orders')
                     } else {
                         toast.error(response.data.message)
@@ -123,7 +141,37 @@ const PlaceOrder = () => {
 
         } catch (error) {
             console.log(error)
-            toast.error(error.message)
+            if (method === 'cod') {
+                let orderItems = []
+
+                for (const items in cartItems) {
+                    for (const item in cartItems[items]) {
+                        if (cartItems[items][item] > 0) {
+                            const itemInfo = structuredClone(products.find(product => product._id === items))
+                            if (itemInfo) {
+                                itemInfo.size = item
+                                itemInfo.quantity = cartItems[items][item]
+                                orderItems.push(itemInfo)
+                            }
+                        }
+                    }
+                }
+
+                if (orderItems.length > 0) {
+                    saveLocalOrder({
+                        address: formData,
+                        items: orderItems,
+                        amount: getCartAmount() + delivery_fee,
+                        paymentMethod: 'COD',
+                        payment: false
+                    })
+                    clearCart()
+                    toast.success('Order placed for delivery')
+                    navigate('/orders')
+                    return
+                }
+            }
+            toast.error(error.response?.data?.message || error.message)
         }
     }
 

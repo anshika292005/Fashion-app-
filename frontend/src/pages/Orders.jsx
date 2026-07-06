@@ -5,12 +5,27 @@ import axios from 'axios';
 
 const Orders = () => {
 
-  const { backendUrl, token , currency} = useContext(ShopContext);
+  const { backendUrl, token , currency, orders, canUseBackend } = useContext(ShopContext);
 
   const [orderData,setorderData] = useState([])
 
   const loadOrderData = async () => {
     try {
+      if (!canUseBackend) {
+        let allOrdersItem = []
+        orders.map((order)=>{
+          order.items.map((item)=>{
+            item['status'] = order.status
+            item['payment'] = order.payment
+            item['paymentMethod'] = order.paymentMethod
+            item['date'] = order.date
+            allOrdersItem.push(item)
+          })
+        })
+        setorderData(allOrdersItem)
+        return
+      }
+
       if (!token) {
         return null
       }
@@ -37,7 +52,7 @@ const Orders = () => {
 
   useEffect(()=>{
     loadOrderData()
-  },[token])
+  },[token, orders, canUseBackend])
 
   return (
     <div className='border-t pt-16'>
@@ -47,6 +62,11 @@ const Orders = () => {
         </div>
 
         <div>
+            {
+              orderData.length === 0 && (
+                <p className='py-8 text-sm text-gray-500'>No orders yet. Add products to your cart and place a delivery order.</p>
+              )
+            }
             {
               orderData.map((item,index) => (
                 <div key={index} className='py-4 border-t border-b text-gray-700 flex flex-col md:flex-row md:items-center md:justify-between gap-4'>

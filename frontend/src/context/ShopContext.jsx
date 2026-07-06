@@ -1,4 +1,4 @@
-import { createContext, useEffect, useState } from "react";
+import { createContext, useEffect, useMemo, useState } from "react";
 import { products } from "../assets/assets";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -10,11 +10,15 @@ const ShopContextProvider = (props) => {
     const currency = '₹';
     const delivery_fee = 10;
     const navigate = useNavigate();
-    const backendUrl = import.meta.env.VITE_BACKEND_URL;
+    const isGitHubPages = typeof window !== 'undefined' && window.location.hostname.endsWith('github.io');
+    const shouldUseHostedBackend = !isGitHubPages || import.meta.env.VITE_FORCE_BACKEND === 'true';
+    const backendUrl = shouldUseHostedBackend ? (import.meta.env.VITE_BACKEND_URL || '').trim() : '';
     const [search, setSearch] = useState('');
     const [showSearch, setShowSearch] = useState(false);
     const [cartItems, setCartItems] = useState({});
     const [token, setToken] = useState('');
+    const [orders, setOrders] = useState([]);
+    const canUseBackend = Boolean(backendUrl);
 
     const addToCart = async (itemId, size) => {
 
@@ -68,6 +72,7 @@ const ShopContextProvider = (props) => {
         let totalAmount = 0;
         for (const items in cartItems) {
             let itemInfo = products.find((product) => product._id === items);
+            if (!itemInfo) continue;
             for (const item in cartItems[items]) {
                 try {
                     if (cartItems[items][item] > 0) {
@@ -80,21 +85,58 @@ const ShopContextProvider = (props) => {
         return totalAmount;
     }
 
+    const clearCart = () => setCartItems({});
+
+    const saveLocalOrder = (order) => {
+        const nextOrders = [
+            {
+                ...order,
+                _id: globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}`,
+                status: 'Order Placed',
+                payment: order.payment || false,
+                paymentMethod: order.paymentMethod || 'COD',
+                date: Date.now()
+            },
+            ...orders
+        ];
+        setOrders(nextOrders);
+        localStorage.setItem('orders', JSON.stringify(nextOrders));
+    }
+
+    const contextProducts = useMemo(() => products.filter((product) => product && product._id), []);
+
     useEffect(() => {
-        if (!token && localStorage.getItem('token')) {
-            setToken(localStorage.getItem('token'))
+        const storedToken = localStorage.getItem('token');
+        const storedCart = localStorage.getItem('cartItems');
+        const storedOrders = localStorage.getItem('orders');
+
+        if (!token && storedToken) {
+            setToken(storedToken)
+        }
+        if (storedCart) {
+            setCartItems(JSON.parse(storedCart))
+        }
+        if (storedOrders) {
+            setOrders(JSON.parse(storedOrders))
         }
     }, [])
 
+    useEffect(() => {
+        localStorage.setItem('cartItems', JSON.stringify(cartItems));
+    }, [cartItems])
+
     const value = {
         currency, delivery_fee,
-        products,
+        products: contextProducts,
         backendUrl,
+        canUseBackend,
         navigate,
         search, setSearch,
         showSearch, setShowSearch,
         addToCart, updateQuantity,
         cartItems, setCartItems,
+        clearCart,
+        orders, setOrders, saveLocalOrder,
         token, setToken,
         getCartCount, getCartAmount
 
